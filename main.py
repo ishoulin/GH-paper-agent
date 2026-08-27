@@ -13,7 +13,8 @@ SENDER_PASSWORD = os.getenv("SENDER_PASSWORD")
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 
 # 設定 Gemini API Key
-genai.configure(api_key=GEMINI_KEY)
+if GEMINI_KEY:
+    genai.configure(api_key=GEMINI_KEY.strip())
 
 def fetch_pubmed_papers():
     # 搜尋語法：頂尖兒科期刊 + 新生兒/急重症/病例報告 (近 2 天)
@@ -52,9 +53,6 @@ def fetch_pubmed_papers():
     return papers
 
 def summarize_with_gemini(paper):
-    # 使用嘗試機制：優先用 gemini-1.5-flash，若失敗則自動切換至 gemini-pro
-    model_names = ["gemini-1.5-flash", "gemini-pro", "models/gemini-1.5-flash"]
-    
     prompt = f"""
     你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
     
@@ -72,17 +70,17 @@ def summarize_with_gemini(paper):
     </ol>
     <hr>
     """
-
-    for name in model_names:
-        try:
-            model = genai.GenerativeModel(name)
-            response = model.generate_content(prompt)
-            if response.text:
-                return response.text
-        except Exception:
-            continue
-            
-    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗，請檢查 API Key 權限）</p><hr>"
+    
+    # 自動尋找可用模型
+    try:
+        model = genai.GenerativeModel("gemini-1.5-flash")
+        response = model.generate_content(prompt)
+        if response and response.text:
+            return response.text
+    except Exception as e:
+        err_msg = str(e)
+    
+    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{err_msg}）</p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
