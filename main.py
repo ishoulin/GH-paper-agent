@@ -7,14 +7,18 @@ import xml.etree.ElementTree as ET
 import google.generativeai as genai
 
 # 1. 讀取環境變數
-GEMINI_KEY = os.getenv("GEMINI_API_KEY")
-SENDER_EMAIL = os.getenv("SENDER_EMAIL")
-SENDER_PASSWORD = os.getenv("SENDER_PASSWORD")
-RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+SENDER_EMAIL = os.getenv("SENDER_EMAIL", "").strip()
+SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "").strip()
+RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL", "").strip()
 
-# 設定 Gemini API Key
+# 印出 Key 的遮罩驗證（不洩漏完整 Key，僅供檢查）
 if GEMINI_KEY:
-    genai.configure(api_key=GEMINI_KEY.strip())
+    masked_key = GEMINI_KEY[:4] + "..." + GEMINI_KEY[-4:] if len(GEMINI_KEY) > 8 else "長度過短"
+    print(f"✅ 已成功讀取 GEMINI_API_KEY: {masked_key}")
+    genai.configure(api_key=GEMINI_KEY)
+else:
+    print("❌ 警告：無法讀取 GEMINI_API_KEY，請檢查 GitHub Secrets 設定！")
 
 def fetch_pubmed_papers():
     # 搜尋語法：頂尖兒科期刊 + 新生兒/急重症/病例報告 (近 2 天)
@@ -71,19 +75,21 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 採用最新支援模型與備用機制
-    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"]
+    # 輪詢嘗試各種相容的模型名稱
+    models_to_try = ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-pro"]
     
+    last_error = ""
     for model_name in models_to_try:
         try:
             model = genai.GenerativeModel(model_name)
             response = model.generate_content(prompt)
             if response and response.text:
                 return response.text
-        except Exception:
+        except Exception as e:
+            last_error = str(e)
             continue
             
-    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：無法存取 Gemini 模型，請檢查 API Key 設定）</p><hr>"
+    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{last_error}）</p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
