@@ -12,16 +12,10 @@ SENDER_EMAIL = os.getenv("SENDER_EMAIL", "").strip()
 SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "").strip()
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL", "").strip()
 
-# 印出 Key 的遮罩驗證（不洩漏完整 Key，僅供檢查）
 if GEMINI_KEY:
-    masked_key = GEMINI_KEY[:4] + "..." + GEMINI_KEY[-4:] if len(GEMINI_KEY) > 8 else "長度過短"
-    print(f"✅ 已成功讀取 GEMINI_API_KEY: {masked_key}")
     genai.configure(api_key=GEMINI_KEY)
-else:
-    print("❌ 警告：無法讀取 GEMINI_API_KEY，請檢查 GitHub Secrets 設定！")
 
 def fetch_pubmed_papers():
-    # 搜尋語法：頂尖兒科期刊 + 新生兒/急重症/病例報告 (近 2 天)
     query = '((Pediatrics[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR Neonatology[Title/Abstract] OR "Pediatric Intensive Care"[Title/Abstract] OR "Case Reports"[pt]) AND "last 2 days"[dp])'
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
@@ -56,7 +50,27 @@ def fetch_pubmed_papers():
         })
     return papers
 
-def summarize_with_gemini(paper):
+def get_working_model():
+    """自動向 API 查詢帳號可用的生成模型，避免硬編碼 404 錯誤"""
+    try:
+        available_models = []
+        for m in genai.list_models():
+            if 'generateContent' in m.supported_generation_methods:
+                available_models.append(m.name)
+        
+        # 優先選擇 flash 類型的輕量模型，若無則選第一個可用模型
+        for m in available_models:
+            if 'flash' in m:
+                return m
+        if available_models:
+            return available_models[0]
+    except Exception as e:
+        print(f"自動取得模型清單失敗: {e}")
+    
+    # 萬一連線查詢失敗，使用預設退路名稱
+    return "gemini-2.0-flash"
+
+def summarize_with_gemini(paper, target_model):
     prompt = f"""
     你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
     
@@ -75,25 +89,13 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 依序嘗試目前標準支援的模型
-    models_to_try = [
-        "gemini-1.5-flash",
-        "gemini-2.0-flash",
-        "gemini-1.5-pro"
-    ]
-    
-    last_error = ""
-    for model_name in models_to_try:
-        try:
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt)
-            if response and response.text:
-                return response.text
-        except Exception as e:
-            last_error = str(e)
-            continue
-            
-    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{last_error}）</p><hr>"
+    try:
+        model = genai.GenerativeModel(target_model)
+        response = model.generate_content(prompt)
+        if response and response.text:
+            return response.text
+    except Exception as e:
+        return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗 [{target_model}]：{e}）</p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
@@ -113,8 +115,12 @@ if __name__ == "__main__":
     if not papers:
         send_email("🩺 今日兒科最新論文摘要 - 暫無更新", "<p>過去 48 小時內尚無符合條件的最新重點論文。</p>")
     else:
+        # 動態偵測可用的模型
+        active_model = get_working_model()
+        print(f"🤖 系統自動選擇的 Gemini 模型為: {active_model}")
+        
         full_html = "<h2>🩺 今日最新兒科重點論文摘要 (PubMed)</h2><br>"
         for paper in papers:
-            full_html += summarize_with_gemini(paper)
+            full_html += summarize_with_gemini(paper, active_model)
         
         send_email("🩺 今日兒科最新重點論文推播", full_html)
