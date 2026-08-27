@@ -12,10 +12,11 @@ SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 SENDER_PASSWORD = os.getenv("SENDER_PASSWORD")
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 
+# 設定 Gemini API Key
 genai.configure(api_key=GEMINI_KEY)
 
 def fetch_pubmed_papers():
-    # 升級版語法：涵蓋頂尖兒科期刊 (Pediatrics, JAMA, Lancet) + 新生兒/急重症/病例報告 (最近 2 天)
+    # 搜尋語法：頂尖兒科期刊 + 新生兒/急重症/病例報告 (近 2 天)
     query = '((Pediatrics[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR Neonatology[Title/Abstract] OR "Pediatric Intensive Care"[Title/Abstract] OR "Case Reports"[pt]) AND "last 2 days"[dp])'
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
@@ -33,10 +34,14 @@ def fetch_pubmed_papers():
     papers = []
     
     for article in root.findall(".//PubmedArticle"):
-        pmid = article.find(".//PMID").text
-        title = article.find(".//ArticleTitle").text
+        pmid_elem = article.find(".//PMID")
+        pmid = pmid_elem.text if pmid_elem is not None else ""
+        
+        title_elem = article.find(".//ArticleTitle")
+        title = title_elem.text if (title_elem is not None and title_elem.text) else "無標題"
+        
         abstract_elem = article.findall(".//AbstractText")
-        abstract = " ".join([a.text for a in abstract_elem if a.text]) if abstract_elem else "無摘要"
+        abstract = " ".join([a.text for a in abstract_elem if a.text]) if abstract_elem else "無摘要內容"
         
         papers.append({
             "pmid": pmid,
@@ -47,26 +52,30 @@ def fetch_pubmed_papers():
     return papers
 
 def summarize_with_gemini(paper):
-    model = genai.GenerativeModel("gemini-1.5-flash")
-    prompt = f"""
-    你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
-    
-    題目: {paper['title']}
-    摘要: {paper['abstract']}
-    
-    請依據以下格式輸出（使用 HTML 標籤）：
-    <h3>📌 {paper['title']}</h3>
-    <p>🔗 <b>連結</b>: <a href="{paper['url']}">{paper['url']}</a></p>
-    <p>💡 <b>3點臨床 Takeaways</b>:</p>
-    <ol>
-      <li>...</li>
-      <li>...</li>
-      <li>...</li>
-    </ol>
-    <hr>
-    """
-    response = model.generate_content(prompt)
-    return response.text
+    try:
+        model = genai.GenerativeModel("gemini-1.5-flash")
+        prompt = f"""
+        你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
+        
+        題目: {paper['title']}
+        摘要: {paper['abstract']}
+        
+        請依據以下格式輸出（使用 HTML 標籤）：
+        <h3>📌 {paper['title']}</h3>
+        <p>🔗 <b>連結</b>: <a href="{paper['url']}">{paper['url']}</a></p>
+        <p>💡 <b>3點臨床 Takeaways</b>:</p>
+        <ol>
+          <li>...</li>
+          <li>...</li>
+          <li>...</li>
+        </ol>
+        <hr>
+        """
+        response = model.generate_content(prompt)
+        return response.text
+    except Exception as e:
+        # 如果生成失敗，回傳 basic HTML 防止整支程式 crash
+        return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{str(e)}）</p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
@@ -77,7 +86,6 @@ def send_email(subject, html_content):
     part = MIMEText(html_content, "html")
     msg.attach(part)
 
-    # 透過 Gmail SMTP 發送
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(SENDER_EMAIL, SENDER_PASSWORD)
         server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
