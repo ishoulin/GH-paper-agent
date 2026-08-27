@@ -73,7 +73,8 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    models_to_try = ["gemini-3.6-flash", "gemini-2.0-flash"]
+    # 僅保留目前官方有效模型
+    models_to_try = ["gemini-3.6-flash", "gemini-1.5-flash"]
     
     last_error = ""
     for model_name in models_to_try:
@@ -97,7 +98,6 @@ def send_email(subject, html_content):
     part = MIMEText(html_content, "html")
     msg.attach(part)
 
-    # 加入 timeout 防卡死
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as server:
         server.login(SENDER_EMAIL, SENDER_PASSWORD)
         server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
