@@ -16,8 +16,8 @@ if GEMINI_KEY:
     genai.configure(api_key=GEMINI_KEY)
 
 def fetch_pubmed_papers():
-    # 嚴格兒科語法：必須包含 Pediatric / Neonatal / Child / Infant 或兒科頂尖期刊
-    query = '(("Pediatrics"[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR "Pediatr Infect Dis J"[Journal] OR "Pediatr Res"[Journal] OR "Pediatric Intensive Care"[Title/Abstract] OR "Neonatology"[Title/Abstract] OR "Pediatric"[Title/Abstract] OR "Neonatal"[Title/Abstract] OR "Infant"[Title/Abstract] OR "Child"[Title/Abstract]) AND "last 2 days"[dp])'
+    # 嚴格兒科語法：確保所有關鍵字皆在括號內，並與 last 2 days 連接
+    query = '(("Pediatrics"[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR "Pediatr Infect Dis J"[Journal] OR "Pediatr Res"[Journal] OR "Pediatric Intensive Care"[Title/Abstract] OR "Neonatology"[Title/Abstract] OR "Pediatric"[Title/Abstract] OR "Pediatrics"[Title/Abstract] OR "Neonatal"[Title/Abstract] OR "Infant"[Title/Abstract] OR "Child"[Title/Abstract]) AND "last 2 days"[dp])'
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
     try:
@@ -74,8 +74,8 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 採用目前 Google API 最新且標準支援的模型
-    models_to_try = ["gemini-2.5-flash"]
+    # 使用當前官方標準支援的模型
+    models_to_try = ["gemini-3.6-flash"]
     
     last_error = ""
     for model_name in models_to_try:
