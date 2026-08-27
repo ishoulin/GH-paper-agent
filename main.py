@@ -16,7 +16,8 @@ if GEMINI_KEY:
     genai.configure(api_key=GEMINI_KEY)
 
 def fetch_pubmed_papers():
-    query = '((Pediatrics[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR Neonatology[Title/Abstract] OR "Pediatric Intensive Care"[Title/Abstract] OR "Case Reports"[pt]) AND "last 2 days"[dp])'
+    # 嚴格兒科語法：必須包含 Pediatric / Neonatal / Child / Infant 或兒科頂尖期刊
+    query = '(("Pediatrics"[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR "Pediatr Infect Dis J"[Journal] OR "Pediatr Res"[Journal] OR "Pediatric Intensive Care"[Title/Abstract] OR "Neonatology"[Title/Abstract] OR "Pediatric"[Title/Abstract] OR "Neonatal"[Title/Abstract] OR "Infant"[Title/Abstract] OR "Child"[Title/Abstract]) AND "last 2 days"[dp])'
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
     try:
