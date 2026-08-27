@@ -76,7 +76,13 @@ def summarize_with_gemini(paper):
     """
     
     # 輪詢嘗試各種相容的模型名稱
-    models_to_try = ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-pro"]
+    # 更新為目前官方支援的最新模型清單
+    models_to_try = [
+        "gemini-1.5-flash",
+        "gemini-1.5-flash-latest",
+        "gemini-1.5-pro",
+        "gemini-2.5-flash"
+    ]
     
     last_error = ""
     for model_name in models_to_try:
