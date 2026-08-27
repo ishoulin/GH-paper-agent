@@ -53,7 +53,8 @@ def fetch_pubmed_papers():
 
 def summarize_with_gemini(paper):
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        # 使用相容性最高的模型名稱
+        model = genai.GenerativeModel("models/gemini-1.5-flash")
         prompt = f"""
         你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
         
@@ -74,7 +75,6 @@ def summarize_with_gemini(paper):
         response = model.generate_content(prompt)
         return response.text
     except Exception as e:
-        # 如果生成失敗，回傳 basic HTML 防止整支程式 crash
         return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{str(e)}）</p><hr>"
 
 def send_email(subject, html_content):
