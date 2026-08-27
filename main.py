@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import smtplib
 from email.mime.text import MIMEText
@@ -21,7 +22,7 @@ def fetch_pubmed_papers():
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
     try:
-        res = requests.get(url, timeout=15).json()
+        res = requests.get(url, timeout=20).json()
         id_list = res.get("esearchresult", {}).get("idlist", [])
         
         if not id_list:
@@ -29,7 +30,7 @@ def fetch_pubmed_papers():
 
         ids_str = ",".join(id_list)
         summary_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={ids_str}&retmode=xml"
-        xml_res = requests.get(summary_url, timeout=15)
+        xml_res = requests.get(summary_url, timeout=20)
         
         root = ET.fromstring(xml_res.content)
         papers = []
@@ -74,18 +75,20 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 使用當前官方標準支援的模型
-    models_to_try = ["gemini-3.6-flash"]
-    
+    model_name = "gemini-3.6-flash"
     last_error = ""
-    for model_name in models_to_try:
+    
+    # 加入重試機制（最多嘗試 2 次）
+    for attempt in range(2):
         try:
             model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt, request_options={"timeout": 15})
+            # 將 timeout 延長至 30 秒，大幅降低 504 連線逾時機率
+            response = model.generate_content(prompt, request_options={"timeout": 30})
             if response and response.text:
                 return response.text
         except Exception as e:
             last_error = str(e)
+            time.sleep(2) # 失敗時暫停 2 秒再重試
             continue
             
     return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{last_error}）</p><hr>"
