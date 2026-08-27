@@ -19,36 +19,40 @@ def fetch_pubmed_papers():
     query = '((Pediatrics[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR Neonatology[Title/Abstract] OR "Pediatric Intensive Care"[Title/Abstract] OR "Case Reports"[pt]) AND "last 2 days"[dp])'
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
-    res = requests.get(url).json()
-    id_list = res.get("esearchresult", {}).get("idlist", [])
-    
-    if not id_list:
-        return []
+    try:
+        res = requests.get(url, timeout=15).json()
+        id_list = res.get("esearchresult", {}).get("idlist", [])
+        
+        if not id_list:
+            return []
 
-    ids_str = ",".join(id_list)
-    summary_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={ids_str}&retmode=xml"
-    xml_res = requests.get(summary_url)
-    
-    root = ET.fromstring(xml_res.content)
-    papers = []
-    
-    for article in root.findall(".//PubmedArticle"):
-        pmid_elem = article.find(".//PMID")
-        pmid = pmid_elem.text if pmid_elem is not None else ""
+        ids_str = ",".join(id_list)
+        summary_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id={ids_str}&retmode=xml"
+        xml_res = requests.get(summary_url, timeout=15)
         
-        title_elem = article.find(".//ArticleTitle")
-        title = title_elem.text if (title_elem is not None and title_elem.text) else "無標題"
+        root = ET.fromstring(xml_res.content)
+        papers = []
         
-        abstract_elem = article.findall(".//AbstractText")
-        abstract = " ".join([a.text for a in abstract_elem if a.text]) if abstract_elem else "無摘要內容"
-        
-        papers.append({
-            "pmid": pmid,
-            "title": title,
-            "abstract": abstract,
-            "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
-        })
-    return papers
+        for article in root.findall(".//PubmedArticle"):
+            pmid_elem = article.find(".//PMID")
+            pmid = pmid_elem.text if pmid_elem is not None else ""
+            
+            title_elem = article.find(".//ArticleTitle")
+            title = title_elem.text if (title_elem is not None and title_elem.text) else "無標題"
+            
+            abstract_elem = article.findall(".//AbstractText")
+            abstract = " ".join([a.text for a in abstract_elem if a.text]) if abstract_elem else "無摘要內容"
+            
+            papers.append({
+                "pmid": pmid,
+                "title": title,
+                "abstract": abstract,
+                "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+            })
+        return papers
+    except Exception as e:
+        print(f"Fetch PubMed error: {e}")
+        return []
 
 def summarize_with_gemini(paper):
     prompt = f"""
@@ -69,14 +73,13 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 依官方最新錯誤指引，優先採用 gemini-3.6-flash，備用 gemini-2.0-flash
     models_to_try = ["gemini-3.6-flash", "gemini-2.0-flash"]
     
     last_error = ""
     for model_name in models_to_try:
         try:
             model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt)
+            response = model.generate_content(prompt, request_options={"timeout": 15})
             if response and response.text:
                 return response.text
         except Exception as e:
@@ -94,17 +97,23 @@ def send_email(subject, html_content):
     part = MIMEText(html_content, "html")
     msg.attach(part)
 
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+    # 加入 timeout 防卡死
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as server:
         server.login(SENDER_EMAIL, SENDER_PASSWORD)
         server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
 
 if __name__ == "__main__":
+    print("開始抓取 PubMed 論文...")
     papers = fetch_pubmed_papers()
     if not papers:
+        print("未抓到論文或連線逾時，發送通知信...")
         send_email("🩺 今日兒科最新論文摘要 - 暫無更新", "<p>過去 48 小時內尚無符合條件的最新重點論文。</p>")
     else:
+        print(f"成功抓到 {len(papers)} 篇論文，開始生成 AI 摘要...")
         full_html = "<h2>🩺 今日最新兒科重點論文摘要 (PubMed)</h2><br>"
         for paper in papers:
             full_html += summarize_with_gemini(paper)
         
+        print("發送摘要信件中...")
         send_email("🩺 今日兒科最新重點論文推播", full_html)
+        print("任務完成！")
