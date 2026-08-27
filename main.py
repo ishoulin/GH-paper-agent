@@ -71,16 +71,19 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 自動尋找可用模型
-    try:
-        model = genai.GenerativeModel("gemini-1.5-flash")
-        response = model.generate_content(prompt)
-        if response and response.text:
-            return response.text
-    except Exception as e:
-        err_msg = str(e)
+    # 採用最新支援模型與備用機制
+    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"]
     
-    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{err_msg}）</p><hr>"
+    for model_name in models_to_try:
+        try:
+            model = genai.GenerativeModel(model_name)
+            response = model.generate_content(prompt)
+            if response and response.text:
+                return response.text
+        except Exception:
+            continue
+            
+    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：無法存取 Gemini 模型，請檢查 API Key 設定）</p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
