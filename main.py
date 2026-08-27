@@ -74,8 +74,8 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    # 僅保留目前官方有效模型
-    models_to_try = ["gemini-3.6-flash", "gemini-1.5-flash"]
+    # 採用目前 Google API 最新且標準支援的模型
+    models_to_try = ["gemini-2.5-flash"]
     
     last_error = ""
     for model_name in models_to_try:
