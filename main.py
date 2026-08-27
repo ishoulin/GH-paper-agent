@@ -52,30 +52,37 @@ def fetch_pubmed_papers():
     return papers
 
 def summarize_with_gemini(paper):
-    try:
-        # 使用相容性最高的模型名稱
-        model = genai.GenerativeModel("models/gemini-1.5-flash")
-        prompt = f"""
-        你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
-        
-        題目: {paper['title']}
-        摘要: {paper['abstract']}
-        
-        請依據以下格式輸出（使用 HTML 標籤）：
-        <h3>📌 {paper['title']}</h3>
-        <p>🔗 <b>連結</b>: <a href="{paper['url']}">{paper['url']}</a></p>
-        <p>💡 <b>3點臨床 Takeaways</b>:</p>
-        <ol>
-          <li>...</li>
-          <li>...</li>
-          <li>...</li>
-        </ol>
-        <hr>
-        """
-        response = model.generate_content(prompt)
-        return response.text
-    except Exception as e:
-        return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{str(e)}）</p><hr>"
+    # 使用嘗試機制：優先用 gemini-1.5-flash，若失敗則自動切換至 gemini-pro
+    model_names = ["gemini-1.5-flash", "gemini-pro", "models/gemini-1.5-flash"]
+    
+    prompt = f"""
+    你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
+    
+    題目: {paper['title']}
+    摘要: {paper['abstract']}
+    
+    請依據以下格式輸出（使用 HTML 標籤）：
+    <h3>📌 {paper['title']}</h3>
+    <p>🔗 <b>連結</b>: <a href="{paper['url']}">{paper['url']}</a></p>
+    <p>💡 <b>3點臨床 Takeaways</b>:</p>
+    <ol>
+      <li>...</li>
+      <li>...</li>
+      <li>...</li>
+    </ol>
+    <hr>
+    """
+
+    for name in model_names:
+        try:
+            model = genai.GenerativeModel(name)
+            response = model.generate_content(prompt)
+            if response.text:
+                return response.text
+        except Exception:
+            continue
+            
+    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗，請檢查 API Key 權限）</p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
