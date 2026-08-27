@@ -15,8 +15,8 @@ RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 genai.configure(api_key=GEMINI_KEY)
 
 def fetch_pubmed_papers():
-    # 搜尋條件：兒科/新生兒/Case Report + 1天內 + Free Full Text
-    query = '((Pediatrics[Journal] OR Neonatology[Title/Abstract] OR "Case Reports"[pt]) AND ffc[sb] AND "last 1 days"[dp])'
+    # 升級版語法：涵蓋頂尖兒科期刊 (Pediatrics, JAMA, Lancet) + 新生兒/急重症/病例報告 (最近 2 天)
+    query = '((Pediatrics[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR Neonatology[Title/Abstract] OR "Pediatric Intensive Care"[Title/Abstract] OR "Case Reports"[pt]) AND "last 2 days"[dp])'
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
     res = requests.get(url).json()
@@ -85,9 +85,9 @@ def send_email(subject, html_content):
 if __name__ == "__main__":
     papers = fetch_pubmed_papers()
     if not papers:
-        send_email("🩺 今日兒科最新論文摘要 - 暫無更新", "<p>今天 24 小時內尚無符合 Free Full Text 條件的最新兒科重點論文。</p>")
+        send_email("🩺 今日兒科最新論文摘要 - 暫無更新", "<p>過去 48 小時內尚無符合條件的最新重點論文。</p>")
     else:
-        full_html = "<h2>🩺 今日最新兒科重點論文摘要 (PubMed Free Full Text)</h2><br>"
+        full_html = "<h2>🩺 今日最新兒科重點論文摘要 (PubMed)</h2><br>"
         for paper in papers:
             full_html += summarize_with_gemini(paper)
         
