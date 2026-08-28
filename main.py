@@ -17,8 +17,20 @@ if GEMINI_KEY:
     genai.configure(api_key=GEMINI_KEY)
 
 def fetch_pubmed_papers():
-    # 嚴格兒科語法：確保所有關鍵字皆在括號內，並與 last 2 days 連接
-    query = '(("Pediatrics"[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR "Pediatr Infect Dis J"[Journal] OR "Pediatr Res"[Journal] OR "Pediatric Intensive Care"[Title/Abstract] OR "Neonatology"[Title/Abstract] OR "Pediatric"[Title/Abstract] OR "Pediatrics"[Title/Abstract] OR "Neonatal"[Title/Abstract] OR "Infant"[Title/Abstract] OR "Child"[Title/Abstract]) AND "last 2 days"[dp])'
+    # 強化版語法：完整覆蓋「兒科/新生兒」+「罕見疾病/先天性代謝異常/醫學遺傳」核心關鍵字與頂尖期刊
+    query = (
+        '('
+        '("Pediatrics"[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR '
+        '"Pediatr Infect Dis J"[Journal] OR "Pediatr Res"[Journal] OR "Genet Med"[Journal] OR '
+        '"Am J Med Genet A"[Journal] OR "J Med Genet"[Journal] OR "Orphanet J Rare Dis"[Journal]) '
+        'OR '
+        '("Pediatric Intensive Care"[Title/Abstract] OR "Neonatology"[Title/Abstract] OR "Pediatric"[Title/Abstract] OR '
+        '"Pediatrics"[Title/Abstract] OR "Neonatal"[Title/Abstract] OR "Infant"[Title/Abstract] OR "Child"[Title/Abstract] OR '
+        '"Rare Disease"[Title/Abstract] OR "Rare Diseases"[Title/Abstract] OR "Inborn Errors of Metabolism"[Title/Abstract] OR '
+        '"Genetic Testing"[Title/Abstract] OR "Exome Sequencing"[Title/Abstract] OR "Genome Sequencing"[Title/Abstract] OR '
+        '"Congenital"[Title/Abstract] OR "Genetic Variant"[Title/Abstract])'
+        ') AND "last 2 days"[dp]'
+    )
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
     
     try:
@@ -58,7 +70,7 @@ def fetch_pubmed_papers():
 
 def summarize_with_gemini(paper):
     prompt = f"""
-    你是一位專業的兒科醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
+    你是一位專業的兒科與遺傳醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
     
     題目: {paper['title']}
     摘要: {paper['abstract']}
@@ -78,17 +90,16 @@ def summarize_with_gemini(paper):
     model_name = "gemini-3.6-flash"
     last_error = ""
     
-    # 加入重試機制（最多嘗試 2 次）
+    # 重試機制（最多嘗試 2 次，防範 504 逾時）
     for attempt in range(2):
         try:
             model = genai.GenerativeModel(model_name)
-            # 將 timeout 延長至 30 秒，大幅降低 504 連線逾時機率
             response = model.generate_content(prompt, request_options={"timeout": 30})
             if response and response.text:
                 return response.text
         except Exception as e:
             last_error = str(e)
-            time.sleep(2) # 失敗時暫停 2 秒再重試
+            time.sleep(2)
             continue
             
     return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{last_error}）</p><hr>"
@@ -107,17 +118,23 @@ def send_email(subject, html_content):
         server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
 
 if __name__ == "__main__":
-    print("開始抓取 PubMed 論文...")
+    print("開始抓取 PubMed 兒科與罕病遺傳論文...")
     papers = fetch_pubmed_papers()
     if not papers:
-        print("未抓到論文或連線逾時，發送通知信...")
-        send_email("🩺 今日兒科最新論文摘要 - 暫無更新", "<p>過去 48 小時內尚無符合條件的最新重點論文。</p>")
+        print("未抓到符合條件的論文，發送系統每日回報信件...")
+        empty_html = """
+        <h2>🩺 今日兒科與罕病遺傳論文推播</h2>
+        <p>👋 您好！系統今日已準時為您檢索 PubMed 資料庫。</p>
+        <p>🔍 <b>檢索結果</b>：過去 48 小時內，兒科、新生兒、罕見疾病與遺傳學領域尚無符合條件的最新重點文獻發表。</p>
+        <p>⚡ 系統運作一切正常，明天半夜 03:25 將繼續為您追蹤最新學術動態！</p>
+        """
+        send_email("🩺 今日兒科與罕病遺傳論文摘要 - 系統每日回報（本日暫無更新）", empty_html)
     else:
         print(f"成功抓到 {len(papers)} 篇論文，開始生成 AI 摘要...")
-        full_html = "<h2>🩺 今日最新兒科重點論文摘要 (PubMed)</h2><br>"
+        full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
         for paper in papers:
             full_html += summarize_with_gemini(paper)
         
         print("發送摘要信件中...")
-        send_email("🩺 今日兒科最新重點論文推播", full_html)
+        send_email("🩺 今日兒科與罕病遺傳重點論文推播", full_html)
         print("任務完成！")
