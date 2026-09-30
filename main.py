@@ -134,6 +134,7 @@ if __name__ == "__main__":
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
         for paper in papers:
             full_html += summarize_with_gemini(paper)
+            time.sleep(16)  # 👈 加在這裡！每處理完一篇就強制休息 16 秒
         
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳重點論文推播", full_html)
