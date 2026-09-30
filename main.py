@@ -90,8 +90,8 @@ def summarize_with_gemini(paper):
     model_name = "gemini-3.6-flash"
     last_error = ""
     
-    # 重試機制（最多嘗試 2 次，防範 504 逾時）
-    for attempt in range(2):
+    # 重試機制（針對 429 限流與 504 逾時優化）
+    for attempt in range(3): # 增加到最多重試 3 次
         try:
             model = genai.GenerativeModel(model_name)
             response = model.generate_content(prompt, request_options={"timeout": 30})
@@ -99,7 +99,14 @@ def summarize_with_gemini(paper):
                 return response.text
         except Exception as e:
             last_error = str(e)
-            time.sleep(2)
+            
+            # 關鍵修改：如果是 429 錯誤，強制等待 15 秒讓配額冷卻
+            if "429" in last_error or "quota" in last_error.lower():
+                print(f"⚠️ 觸發 429 限流，自動冷卻 15 秒後重試 (第 {attempt + 1} 次)...")
+                time.sleep(15)
+            else:
+                # 一般網路錯誤（如 504 逾時）只需等 2 秒
+                time.sleep(2)
             continue
             
     return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{last_error}）</p><hr>"
@@ -134,7 +141,7 @@ if __name__ == "__main__":
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
         for paper in papers:
             full_html += summarize_with_gemini(paper)
-            time.sleep(16)  # 👈 加在這裡！每處理完一篇就強制休息 16 秒
+            time.sleep(20)  # 👈 加在這裡！每處理完一篇就強制休息 20 秒
         
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳重點論文推播", full_html)
