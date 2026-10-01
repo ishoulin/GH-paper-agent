@@ -139,10 +139,21 @@ if __name__ == "__main__":
     else:
         print(f"成功抓到 {len(papers)} 篇論文，開始生成 AI 摘要...")
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
-        for paper in papers:
-            full_html += summarize_with_gemini(paper)
-            time.sleep(20)  # 👈 加在這裡！每處理完一篇就強制休息 20 秒
         
+        # 1. 設定每日最多呼叫 Gemini 摘要的篇數（5篇）
+        MAX_SUMMARY_COUNT = 5
+
+        # 2. 進行處理
+        for i, paper in enumerate(papers):
+            if i < MAX_SUMMARY_COUNT:
+                # 前 5 篇：產出深度 AI 摘要
+                full_html += summarize_with_gemini(paper)
+                time.sleep(16)  # 每篇間隔 16 秒，避開 RPM 限流
+            else:
+                # 第 6 篇開始：單純列出標題與超連結
+                full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"        
+        
+                
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳重點論文推播", full_html)
         print("任務完成！")
