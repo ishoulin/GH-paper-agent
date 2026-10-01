@@ -87,7 +87,7 @@ def summarize_with_gemini(paper):
     <hr>
     """
     
-    model_name = "gemini-1.5-flash"
+    model_name = "models/gemini-1.5-flash-latest"
     last_error = ""
     
     # 重試機制（針對 429 限流與 504 逾時優化）
