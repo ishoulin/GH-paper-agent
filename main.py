@@ -17,7 +17,7 @@ if GEMINI_KEY:
     genai.configure(api_key=GEMINI_KEY)
 
 def fetch_pubmed_papers():
-    # 強化版語法：完整覆蓋「兒科/新生兒」+「罕見疾病/先天性代謝異常/醫學遺傳」核心關鍵字與頂尖期刊
+    # 完整涵蓋兒科、罕病與遺傳學核心檢索條件
     query = (
         '('
         '("Pediatrics"[Journal] OR "Lancet Child Adolesc Health"[Journal] OR "JAMA Pediatr"[Journal] OR '
@@ -31,7 +31,6 @@ def fetch_pubmed_papers():
         '"Congenital"[Title/Abstract] OR "Genetic Variant"[Title/Abstract])'
         ') AND "last 2 days"[dp]'
     )
-    # 【修改處 1】：將 retmax 放寬至 20 篇，確保前 5 篇之外的論文能被擷取到標題與連結
     url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=20"
     
     try:
@@ -69,6 +68,30 @@ def fetch_pubmed_papers():
         print(f"Fetch PubMed error: {e}")
         return []
 
+def is_pediatric_and_gene(paper):
+    """ 檢查論文是否同時涵蓋「兒科/新生兒」與「基因/遺傳」 """
+    text = (paper['title'] + " " + paper['abstract']).lower()
+    
+    # 兒科關鍵字集
+    pedia_keywords = [
+        "pediatric", "pediatrics", "paediatric", "paediatrics",
+        "child", "children", "infant", "infants", "neonatal",
+        "neonate", "neonates", "newborn", "newborns", "adolescent"
+    ]
+    
+    # 基因關鍵字集
+    gene_keywords = [
+        "gene", "genes", "genetic", "genetics", "genomic", "genomics",
+        "dna", "rna", "mutation", "mutations", "variant", "variants",
+        "exome", "genome", "chromosom", "hereditary", "inborn error",
+        "sequencing", "pathogenic", "allele", "genotype", "phenotype"
+    ]
+    
+    has_pedia = any(kw in text for kw in pedia_keywords)
+    has_gene = any(kw in text for kw in gene_keywords)
+    
+    return has_pedia and has_gene
+
 def summarize_with_gemini(paper):
     prompt = f"""
     你是一位專業的兒科與遺傳醫學助理。請閱讀以下論文題目與摘要，輸出繁體中文摘要。
@@ -91,7 +114,6 @@ def summarize_with_gemini(paper):
     model_name = "gemini-3.6-flash"
     last_error = ""
     
-    # 【修改處 2】：最多重試 2 次，遇到 429 限流時強制冷卻 30 秒
     for attempt in range(2):
         try:
             model = genai.GenerativeModel(model_name)
@@ -100,15 +122,13 @@ def summarize_with_gemini(paper):
                 return response.text
         except Exception as e:
             last_error = str(e)
-            
             if "429" in last_error or "quota" in last_error.lower():
-                print(f"⚠️ 觸發 429 限流，自動大幅冷卻 30 秒後重試 (第 {attempt + 1} 次)...")
+                print(f"⚠️ 觸發 429 限流，自動冷卻 30 秒後重試 (第 {attempt + 1} 次)...")
                 time.sleep(30)
             else:
                 time.sleep(5)
             continue
             
-    # 【修改處 3】：若重試失敗，優化輸出樣式，不帶冗長的 traceback 錯誤文字
     return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p><i>（AI 摘要生成暫時受限，提供原始連結參考）</i></p><hr>"
 
 def send_email(subject, html_content):
@@ -137,21 +157,28 @@ if __name__ == "__main__":
         """
         send_email("🩺 今日兒科與罕病遺傳論文摘要 - 系統每日回報（本日暫無更新）", empty_html)
     else:
-        print(f"成功抓到 {len(papers)} 篇論文，開始處理...")
-        full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
+        print(f"成功抓到 {len(papers)} 篇論文，開始進行雙重關鍵字篩選與摘要...")
         
-        # 每日最多進行 AI 摘要的篇數
+        # 1. 拆分為「Pediatric + Gene 符合者」與「其餘論文」
+        target_papers = [p for p in papers if is_pediatric_and_gene(p)]
+        other_papers = [p for p in papers if not is_pediatric_and_gene(p)]
+        
+        # 2. 重新排序：Pediatric + Gene 核心論文排最前
+        sorted_papers = target_papers + other_papers
+        
+        full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
         MAX_SUMMARY_COUNT = 5
+        summary_counter = 0
 
-        for i, paper in enumerate(papers):
-            if i < MAX_SUMMARY_COUNT:
-                # 前 5 篇：產出深度 AI 摘要
+        for paper in sorted_papers:
+            # 只有符合 Pediatric + Gene 且摘要數還沒滿 5 篇時，才呼叫 Gemini AI
+            if is_pediatric_and_gene(paper) and summary_counter < MAX_SUMMARY_COUNT:
                 full_html += summarize_with_gemini(paper)
-                # 【修改處 4】：每篇處理間隔拉長至 18 秒，徹底消滅每分鐘 5 次 (RPM) 限制
-                time.sleep(18)
+                summary_counter += 1
+                time.sleep(18)  # 避開 5 RPM 限流
             else:
-                # 第 6 篇開始：單純列出標題與超連結
-                full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"        
+                # 其餘論文（純兒科/一般罕病或超過 5 篇者），僅列出標題與超連結
+                full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"
         
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳重點論文推播", full_html)
