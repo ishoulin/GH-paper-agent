@@ -31,7 +31,8 @@ def fetch_pubmed_papers():
         '"Congenital"[Title/Abstract] OR "Genetic Variant"[Title/Abstract])'
         ') AND "last 2 days"[dp]'
     )
-    url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=5"
+    # 【修改處 1】：將 retmax 放寬至 20 篇，確保前 5 篇之外的論文能被擷取到標題與連結
+    url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={query}&retmode=json&retmax=20"
     
     try:
         res = requests.get(url, timeout=20).json()
@@ -90,8 +91,8 @@ def summarize_with_gemini(paper):
     model_name = "gemini-3.6-flash"
     last_error = ""
     
-    # 重試機制（針對 429 限流與 504 逾時優化）
-    for attempt in range(3): # 增加到最多重試 3 次
+    # 【修改處 2】：最多重試 2 次，遇到 429 限流時強制冷卻 30 秒
+    for attempt in range(2):
         try:
             model = genai.GenerativeModel(model_name)
             response = model.generate_content(prompt, request_options={"timeout": 30})
@@ -100,16 +101,15 @@ def summarize_with_gemini(paper):
         except Exception as e:
             last_error = str(e)
             
-            # 關鍵修改：如果是 429 錯誤，強制等待 15 秒讓配額冷卻
             if "429" in last_error or "quota" in last_error.lower():
-                print(f"⚠️ 觸發 429 限流，自動冷卻 15 秒後重試 (第 {attempt + 1} 次)...")
-                time.sleep(15)
+                print(f"⚠️ 觸發 429 限流，自動大幅冷卻 30 秒後重試 (第 {attempt + 1} 次)...")
+                time.sleep(30)
             else:
-                # 一般網路錯誤（如 504 逾時）只需等 2 秒
-                time.sleep(2)
+                time.sleep(5)
             continue
             
-    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p>（AI 摘要生成失敗：{last_error}）</p><hr>"
+    # 【修改處 3】：若重試失敗，優化輸出樣式，不帶冗長的 traceback 錯誤文字
+    return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p><i>（AI 摘要生成暫時受限，提供原始連結參考）</i></p><hr>"
 
 def send_email(subject, html_content):
     msg = MIMEMultipart("alternative")
@@ -137,23 +137,22 @@ if __name__ == "__main__":
         """
         send_email("🩺 今日兒科與罕病遺傳論文摘要 - 系統每日回報（本日暫無更新）", empty_html)
     else:
-        print(f"成功抓到 {len(papers)} 篇論文，開始生成 AI 摘要...")
+        print(f"成功抓到 {len(papers)} 篇論文，開始處理...")
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
         
-        # 1. 設定每日最多呼叫 Gemini 摘要的篇數（5篇）
+        # 每日最多進行 AI 摘要的篇數
         MAX_SUMMARY_COUNT = 5
 
-        # 2. 進行處理
         for i, paper in enumerate(papers):
             if i < MAX_SUMMARY_COUNT:
                 # 前 5 篇：產出深度 AI 摘要
                 full_html += summarize_with_gemini(paper)
-                time.sleep(16)  # 每篇間隔 16 秒，避開 RPM 限流
+                # 【修改處 4】：每篇處理間隔拉長至 18 秒，徹底消滅每分鐘 5 次 (RPM) 限制
+                time.sleep(18)
             else:
                 # 第 6 篇開始：單純列出標題與超連結
                 full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"        
         
-                
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳重點論文推播", full_html)
         print("任務完成！")
