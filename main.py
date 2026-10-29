@@ -13,6 +13,10 @@ SENDER_EMAIL = os.getenv("SENDER_EMAIL", "").strip()
 SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "").strip()
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL", "").strip()
 
+# Google 雲端文件相關環境變數
+GOOGLE_DOC_ID = os.getenv("GOOGLE_DOC_ID", "").strip()
+GOOGLE_CREDENTIALS_JSON = os.getenv("GOOGLE_CREDENTIALS_JSON", "").strip()
+
 if GEMINI_KEY:
     genai.configure(api_key=GEMINI_KEY)
 
@@ -158,6 +162,46 @@ def send_email(subject, html_content):
         server.login(SENDER_EMAIL, SENDER_PASSWORD)
         server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
 
+def append_to_google_doc(content_text):
+    """ 自動將摘要內容插入到指定的 Google Doc 最上方（置頂） """
+    if not GOOGLE_DOC_ID or not GOOGLE_CREDENTIALS_JSON:
+        print("⚠️ 尚未設定 GOOGLE_DOC_ID 或憑證，略過雲端文件寫入。")
+        return
+
+    try:
+        import json
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+
+        creds_dict = json.loads(GOOGLE_CREDENTIALS_JSON)
+        creds = service_account.Credentials.from_service_account_info(
+            creds_dict, scopes=['https://www.googleapis.com/auth/documents']
+        )
+        service = build('docs', 'v1', credentials=creds)
+
+        import datetime
+        today_str = datetime.datetime.now().strftime("%Y-%m-%d")
+        payload_text = f"====================\n 📅 執行日期: {today_str}\n====================\n" + content_text + "\n\n----------------------------------------\n\n"
+
+        requests_body = [
+            {
+                'insertText': {
+                    'location': {
+                        'index': 1,  # 插入在文件最頂端
+                    },
+                    'text': payload_text
+                }
+            }
+        ]
+
+        service.documents().batchUpdate(
+            documentId=GOOGLE_DOC_ID, body={'requests': requests_body}
+        ).execute()
+        print("✅ 成功將最新摘要內容置頂寫入 Google 雲端文件！")
+
+    except Exception as e:
+        print(f"❌ 寫入 Google 雲端文件失敗: {e}")
+
 if __name__ == "__main__":
     print("開始抓取 PubMed 兒科與罕病遺傳論文...")
     papers = fetch_pubmed_papers()
@@ -170,14 +214,12 @@ if __name__ == "__main__":
         <p>⚡ 系統運作一切正常，明天半夜 03:25 將繼續為您追蹤最新學術動態！</p>
         """
         send_email("🩺 今日兒科與罕病遺傳論文摘要 - 系統每日回報（本日暫無更新）", empty_html)
+        append_to_google_doc("本日檢索無符合條件的最新重點文獻發表。")
     else:
         print(f"成功抓到 {len(papers)} 篇論文，開始進行雙重關鍵字篩選與心腫黑名單過濾...")
         
-        # 1. 拆分為「符合 Pediatric + Gene 且非心腫」與「其餘論文」
         target_papers = [p for p in papers if is_pediatric_and_gene(p)]
         other_papers = [p for p in papers if not is_pediatric_and_gene(p)]
-        
-        # 2. 重新排序：核心目標論文排最前
         sorted_papers = target_papers + other_papers
         
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
@@ -185,15 +227,18 @@ if __name__ == "__main__":
         summary_counter = 0
 
         for paper in sorted_papers:
-            # 只有符合條件且摘要數還沒滿 5 篇時，才呼叫 Gemini AI
             if is_pediatric_and_gene(paper) and summary_counter < MAX_SUMMARY_COUNT:
                 full_html += summarize_with_gemini(paper)
                 summary_counter += 1
-                time.sleep(18)  # 避開 5 RPM 限流
+                time.sleep(18)
             else:
-                # 其餘論文（含心臟、腫瘤、純兒科或超過 5 篇者），僅列出標題與超連結
                 full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"
         
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳論文推播", full_html)
+        
+        # 轉換 HTML 為純文字並置頂寫入 Google Doc
+        plain_text_for_doc = full_html.replace("<h3>📌 ", "\n【").replace("</h3>", "】").replace("<p>", "").replace("</p>", "").replace("<b>", "").replace("</b>", "").replace("<hr>", "\n----------------------------------------\n").replace("<ol>", "").replace("</ol>", "").replace("<li>", "- ").replace("</li>", "").replace("<a>", "").replace("</a>", "")
+        append_to_google_doc(plain_text_for_doc)
+        
         print("任務完成！")
