@@ -21,7 +21,8 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests google-generativeai
+          # 補上 Google Docs API 所需的相依套件
+          pip install requests google-generativeai google-api-python-client google-auth google-auth-oauthlib
 
       - name: Run Pediatrics Paper Agent
         env:
@@ -29,5 +30,8 @@ jobs:
           SENDER_EMAIL: ${{ secrets.SENDER_EMAIL }}
           SENDER_PASSWORD: ${{ secrets.SENDER_PASSWORD }}
           RECEIVER_EMAIL: ${{ secrets.RECEIVER_EMAIL }}
+          # 👇 補上這兩行，讓 Python 讀得到雲端文件憑證與 ID
+          GOOGLE_DOC_ID: ${{ secrets.GOOGLE_DOC_ID }}
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
         run: |
           python main.py
