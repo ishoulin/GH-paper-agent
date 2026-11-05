@@ -232,8 +232,14 @@ if __name__ == "__main__":
                 summary_counter += 1
                 time.sleep(18)
             else:
-                full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"
-        
+                full_html += f"""
+                <h3>📌 {paper['title']}</h3>
+                <p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p>
+                <p style="color: #666; font-size: 0.9em;">💡 <i>（未收錄摘要，若需補摘要請複製下方指令傳給 AI）：</i><br>
+                <code>幫我針對這篇論文產出 3 點臨床 Takeaways：{paper['title']} ({paper['url']})</code></p>
+                <hr>
+                """
+                    
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳論文推播", full_html)
         
