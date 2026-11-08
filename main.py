@@ -222,7 +222,16 @@ if __name__ == "__main__":
         other_papers = [p for p in papers if not is_pediatric_and_gene(p)]
         sorted_papers = target_papers + other_papers
         
-        full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2><br>"
+        full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2>"
+        
+        # 開頭統一顯示一次提示
+        full_html += """
+        <div style="background-color: #f8f9fa; padding: 10px; border-left: 4px solid #0d6efd; margin: 15px 0;">
+            💡 <b>補摘要提示：</b> 若列表中有未提供摘要的論文想深入了解，直接複製該篇標題與連結傳給 AI，並附上指示：<br>
+            <code>幫我針對這篇論文產出 3 點臨床 Takeaways：[標題] ([網址])</code>
+        </div><br>
+        """
+        
         MAX_SUMMARY_COUNT = 5
         summary_counter = 0
 
@@ -232,19 +241,13 @@ if __name__ == "__main__":
                 summary_counter += 1
                 time.sleep(18)
             else:
-                full_html += f"""
-                <h3>📌 {paper['title']}</h3>
-                <p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p>
-                <p style="color: #666; font-size: 0.9em;">💡 <i>（未收錄摘要，若需補摘要請複製下方指令傳給 AI）：</i><br>
-                <code>幫我針對這篇論文產出 3 點臨床 Takeaways：{paper['title']} ({paper['url']})</code></p>
-                <hr>
-                """
+                full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"
                     
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳論文推播", full_html)
         
         # 轉換 HTML 為純文字並置頂寫入 Google Doc
-        plain_text_for_doc = full_html.replace("<h3>📌 ", "\n【").replace("</h3>", "】").replace("<p>", "").replace("</p>", "").replace("<b>", "").replace("</b>", "").replace("<hr>", "\n----------------------------------------\n").replace("<ol>", "").replace("</ol>", "").replace("<li>", "- ").replace("</li>", "").replace("<a>", "").replace("</a>", "")
+        plain_text_for_doc = full_html.replace("<h3>📌 ", "\n【").replace("</h3>", "】").replace("<p>", "").replace("</p>", "").replace("<b>", "").replace("</b>", "").replace("<hr>", "\n----------------------------------------\n").replace("<ol>", "").replace("</ol>", "").replace("<li>", "- ").replace("</li>", "").replace("<a>", "").replace("</a>", "").replace("<code>", "").replace("</code>", "").replace('<div style="background-color: #f8f9fa; padding: 10px; border-left: 4px solid #0d6efd; margin: 15px 0;">', "").replace('</div>', "")
         append_to_google_doc(plain_text_for_doc)
         
         print("任務完成！")
