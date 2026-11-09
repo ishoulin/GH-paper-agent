@@ -227,7 +227,7 @@ if __name__ == "__main__":
         # 開頭統一顯示一次提示
         full_html += """
         <div style="background-color: #f8f9fa; padding: 10px; border-left: 4px solid #0d6efd; margin: 15px 0;">
-            💡 <b>補摘要提示：</b> 若列表中有未提供摘要的論文想深入了解，直接複製該篇標題與連結傳給 AI，並附上指示：<br>
+            💡 <b>補摘要提示：</b> 可直接複製該篇標題與連結傳給 AI，並附上指示：<br>
             <code>幫我針對這篇論文產出 3 點臨床 Takeaways：[標題] ([網址])</code>
         </div><br>
         """
