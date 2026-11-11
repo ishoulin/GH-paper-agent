@@ -85,6 +85,10 @@ def is_pediatric_and_gene(paper):
         "cancer", "tumor", "tumors", "oncology", "leukemia", "lymphoma", 
         "carcinoma", "sarcoma", "neoplasm", "neoplasms", "malignant", 
         "malignancy", "metastatic", "chemotherapy"
+        # 心理學/精神醫學相關
+        "psychology", "psychological", "psychiatry", "psychiatric", 
+        "mental health", "depression", "anxiety", "schizophrenia", 
+        "psychosis", "psychotherapy", "cognitive behavioral"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
