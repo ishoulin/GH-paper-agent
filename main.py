@@ -84,11 +84,15 @@ def is_pediatric_and_gene(paper):
         # 腫瘤/癌症相關
         "cancer", "tumor", "tumors", "oncology", "leukemia", "lymphoma", 
         "carcinoma", "sarcoma", "neoplasm", "neoplasms", "malignant", 
-        "malignancy", "metastatic", "chemotherapy"
+        "malignancy", "metastatic", "chemotherapy",
         # 心理學/精神醫學相關
         "psychology", "psychological", "psychiatry", "psychiatric", 
         "mental health", "depression", "anxiety", "schizophrenia", 
-        "psychosis", "psychotherapy", "cognitive behavioral"
+        "psychosis", "psychotherapy", "cognitive behavioral",
+        # 社會學/社會科學相關
+        "sociology", "sociological", "social science", "socioeconomic", 
+        "demographic", "demographics", "public health", "epidemiology", 
+        "health disparities", "health policy"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
