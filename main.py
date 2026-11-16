@@ -92,7 +92,10 @@ def is_pediatric_and_gene(paper):
         # 社會學/社會科學相關
         "sociology", "sociological", "social science", "socioeconomic", 
         "demographic", "demographics", "public health", "epidemiology", 
-        "health disparities", "health policy"
+        "health disparities", "health policy",
+        # 骨科與外科手術相關
+        "fracture", "fractures","surgery", "surgical", "osteotomy", 
+        "arthroplasty", "fixation"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
