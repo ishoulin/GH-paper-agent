@@ -231,8 +231,12 @@ if __name__ == "__main__":
         
         target_papers = [p for p in papers if is_pediatric_and_gene(p)]
         other_papers = [p for p in papers if not is_pediatric_and_gene(p)]
-        sorted_papers = target_papers + other_papers
         
+        # 💡 優先排序：在符合條件的論文中，有提到 "syndrome" 的排在最前面優先摘要
+        target_papers.sort(key=lambda p: 0 if "syndrome" in (p['title'] + " " + p['abstract']).lower() else 1)
+        
+        sorted_papers = target_papers + other_papers
+                        
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2>"
         
         # 開頭統一顯示一次提示
