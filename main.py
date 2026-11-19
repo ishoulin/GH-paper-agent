@@ -152,12 +152,14 @@ def summarize_with_gemini(paper):
         except Exception as e:
             last_error = str(e)
             if "429" in last_error or "quota" in last_error.lower():
-                print(f"⚠️ 觸發 429 限流，自動冷卻 30 秒後重試 (第 {attempt + 1} 次)...")
+                print(f"⚠️ 觸發 429 限流，自動冷卻 30 秒後重試 (第 {attempt + 1} 次): {last_error}")
                 time.sleep(30)
             else:
+                print(f"⚠️ 呼叫 Gemini 發生錯誤 (第 {attempt + 1} 次): {last_error}")
                 time.sleep(5)
             continue
             
+    print(f"❌ 摘要生成失敗 ({paper['pmid']}): {last_error}")
     return f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><p><i>（AI 摘要生成暫時受限，提供原始連結參考）</i></p><hr>"
 
 def send_email(subject, html_content):
