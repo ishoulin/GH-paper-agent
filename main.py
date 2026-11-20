@@ -98,7 +98,9 @@ def is_pediatric_and_gene(paper):
         "arthroplasty", "fixation",
         # 藥物動力學相關
         "pharmacokinetics", "pharmacokinetic", "pharmacodynamics", "pharmacodynamic",
-        "pk/pd", "bioavailability", "clearance", "half-life"
+        "pk/pd", "bioavailability", "clearance", "half-life",
+        # 哺乳與母乳相關
+        "breastfeeding", "breast-feeding", "breast feeding"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
