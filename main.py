@@ -102,7 +102,10 @@ def is_pediatric_and_gene(paper):
         # 哺乳與母乳相關
         "breastfeeding", "breast-feeding", "breast feeding",
         # 瘧原蟲與瘧疾相關
-        "plasmodium", "malaria", "antimalarial"
+        "plasmodium", "malaria", "antimalarial",
+        # 病人安全與醫療品質管理相關
+        "patient safety", "medication error", "medication errors", "medical error", "medical errors",
+        "quality improvement"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
