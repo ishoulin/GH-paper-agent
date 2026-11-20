@@ -95,7 +95,10 @@ def is_pediatric_and_gene(paper):
         "health disparities", "health policy",
         # 骨科與外科手術相關
         "fracture", "fractures","surgery", "surgical", "osteotomy", 
-        "arthroplasty", "fixation"
+        "arthroplasty", "fixation",
+        # 藥物動力學相關
+        "pharmacokinetics", "pharmacokinetic", "pharmacodynamics", "pharmacodynamic",
+        "pk/pd", "bioavailability", "clearance", "half-life"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
