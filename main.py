@@ -105,7 +105,11 @@ def is_pediatric_and_gene(paper):
         "plasmodium", "malaria", "antimalarial",
         # 病人安全與醫療品質管理相關
         "patient safety", "medication error", "medication errors", "medical error", "medical errors",
-        "quality improvement"
+        "quality improvement",
+        # Toolkit 相關
+        "toolkit", "toolkits", "tool kit", "tool kits",
+        # 評分表、量表與問卷相關
+        "rating scale", "questionnaire", "questionnaires", "scale validation"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
