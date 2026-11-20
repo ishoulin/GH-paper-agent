@@ -100,7 +100,9 @@ def is_pediatric_and_gene(paper):
         "pharmacokinetics", "pharmacokinetic", "pharmacodynamics", "pharmacodynamic",
         "pk/pd", "bioavailability", "clearance", "half-life",
         # 哺乳與母乳相關
-        "breastfeeding", "breast-feeding", "breast feeding"
+        "breastfeeding", "breast-feeding", "breast feeding",
+        # 瘧原蟲與瘧疾相關
+        "plasmodium", "malaria", "antimalarial"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
