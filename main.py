@@ -109,7 +109,10 @@ def is_pediatric_and_gene(paper):
         # Toolkit 相關
         "toolkit", "toolkits", "tool kit", "tool kits",
         # 評分表、量表與問卷相關
-        "rating scale", "questionnaire", "questionnaires", "scale validation"
+        "rating scale", "questionnaire", "questionnaires", "scale validation",
+        # 動物實驗相關
+        "mouse", "mice", "murine", "rat", "rats", "zebrafish",
+        "drosophila", "animal model", "animal models", "in vivo"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
