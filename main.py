@@ -112,7 +112,10 @@ def is_pediatric_and_gene(paper):
         "rating scale", "questionnaire", "questionnaires", "scale validation",
         # 動物實驗相關
         "mouse", "mice", "murine", "rat", "rats", "zebrafish",
-        "drosophila", "animal model", "animal models", "in vivo"
+        "drosophila", "animal model", "animal models", "in vivo",
+        # 同儕支持與互助團體相關
+        "peer support", "peer-support", "peer mentoring", "peer mentor",
+        "support group", "support groups", "family support"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
