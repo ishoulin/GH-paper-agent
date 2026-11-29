@@ -260,10 +260,27 @@ if __name__ == "__main__":
         
         # 💡 優先排序：在符合條件的論文中，有提到 "syndrome" 的排在最前面優先摘要
         target_papers.sort(key=lambda p: 0 if "syndrome" in (p['title'] + " " + p['abstract']).lower() else 1)
-        
+
+        # 若完全沒有符合條件的文章，改從抓回來的文章中挑出最多 3 篇作為備援摘要
+        if not target_papers:
+            print("⚠️ 本日無符合嚴格條件的目標論文，改由抓回來的文章中挑選最多 3 篇進行備援摘要...")
+            fallback_papers = papers[:3]
+            fallback_ids = {p["pmid"] for p in fallback_papers}
+            max_summary = len(fallback_papers)
+        else:
+            fallback_ids = set()
+            max_summary = 5
+       
         sorted_papers = target_papers + other_papers
                         
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2>"
+
+        if not target_papers:
+            full_html += """
+            <div style="background-color: #fff3cd; padding: 10px; border-left: 4px solid #ffc107; margin: 15px 0;">
+                ℹ️ <b>備援模式說明：</b> 今日檢索結果皆未通過嚴格的兒科基因與黑名單篩選，以下為您挑選最多 3 篇原文提供 AI 摘要參考。
+            </div><br>
+            """
         
         # 開頭統一顯示一次提示
         full_html += """
