@@ -115,7 +115,11 @@ def is_pediatric_and_gene(paper):
         "drosophila", "animal model", "animal models", "in vivo",
         # 同儕支持與互助團體相關
         "peer support", "peer-support", "peer mentoring", "peer mentor",
-        "support group", "support groups", "family support"
+        "support group", "support groups", "family support",
+        # 計算擬人化與擬人 AI/機器人相關
+        "computational anthropomorphic", "anthropomorphic", "anthropomorphism",
+        "social robot", "social robots", "companion robot", "virtual human",
+        "digital human", "human-like ai", "embodied ai"
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
