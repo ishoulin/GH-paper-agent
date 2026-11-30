@@ -119,7 +119,10 @@ def is_pediatric_and_gene(paper):
         # 計算擬人化與擬人 AI/機器人相關
         "computational anthropomorphic", "anthropomorphic", "anthropomorphism",
         "social robot", "social robots", "companion robot", "virtual human",
-        "digital human", "human-like ai", "embodied ai"
+        "digital human", "human-like ai", "embodied ai",
+        # 幸福感與生活品質相關
+        "well-being", "well being", "wellbeing", "happiness",
+        "quality of life", "life satisfaction", "subjective well-being"        
     ]
     
     if any(ex_kw in text for ex_kw in exclude_keywords):
