@@ -264,20 +264,24 @@ if __name__ == "__main__":
         # 💡 優先排序：在符合條件的論文中，有提到 "syndrome" 的排在最前面優先摘要
         target_papers.sort(key=lambda p: 0 if "syndrome" in (p['title'] + " " + p['abstract']).lower() else 1)
 
-        # 若完全沒有符合條件的文章，改從抓回來的文章中挑出最多 3 篇作為備援摘要
-        if not target_papers:
-            print("⚠️ 本日無符合嚴格條件的目標論文，改由抓回來的文章中挑選最多 3 篇進行備援摘要...")
-            fallback_papers = papers[:3]
-            fallback_ids = {p["pmid"] for p in fallback_papers}
-            max_summary = len(fallback_papers)
-        else:
-            fallback_ids = set()
-            max_summary = 5
-       
+        # 🎯 每天湊齊最多 3 篇：合格的優先，不足 3 篇再從其他文章補齊
+        TARGET_COUNT = 3
+        selected_papers = list(target_papers[:TARGET_COUNT])
+        selected_ids = {p["pmid"] for p in selected_papers if p["pmid"]}
+        
+        if len(selected_papers) < TARGET_COUNT:
+            candidates = other_papers + target_papers[TARGET_COUNT:]
+            for p in candidates:
+                if p["pmid"] and p["pmid"] not in selected_ids:
+                    selected_papers.append(p)
+                    selected_ids.add(p["pmid"])
+                if len(selected_papers) >= TARGET_COUNT:
+                    break
+
         sorted_papers = target_papers + other_papers
                         
         full_html = "<h2>🩺 今日最新兒科與罕病遺傳重點論文摘要 (PubMed)</h2>"
-
+        
         if not target_papers:
             full_html += """
             <div style="background-color: #fff3cd; padding: 10px; border-left: 4px solid #ffc107; margin: 15px 0;">
@@ -297,13 +301,13 @@ if __name__ == "__main__":
         summary_counter = 0
 
         for paper in sorted_papers:
-            if is_pediatric_and_gene(paper) and summary_counter < MAX_SUMMARY_COUNT:
+            if paper["pmid"] in selected_ids:
                 full_html += summarize_with_gemini(paper)
-                summary_counter += 1
                 time.sleep(18)
             else:
                 full_html += f"<h3>📌 {paper['title']}</h3><p>🔗 <a href='{paper['url']}'>{paper['url']}</a></p><hr>"
-                    
+
+                           
         print("發送摘要信件中...")
         send_email("🩺 今日兒科與罕病遺傳論文推播", full_html)
         
