@@ -1,9 +1,9 @@
-name: Daily Pediatrics Paper Agent
+name: Daily Growth Hormone Paper Agent
 
 on:
   schedule:
-    # 避開塞車冷門時段：UTC 19:25 (相當於台灣時間每日半夜 03:25)
-    - cron: '25 19 * * *'
+    # 與兒科遺傳版錯開 30 分鐘：UTC 19:55 (相當於台灣時間每日半夜 03:55)
+    - cron: '55 19 * * *'
   workflow_dispatch: # 支援手動按下按鈕隨時測試
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
           # 補上 Google Docs API 所需的相依套件
           pip install requests google-generativeai google-api-python-client google-auth google-auth-oauthlib
 
-      - name: Run Pediatrics Paper Agent
+      - name: Run Growth Hormone Paper Agent
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SENDER_EMAIL: ${{ secrets.SENDER_EMAIL }}
